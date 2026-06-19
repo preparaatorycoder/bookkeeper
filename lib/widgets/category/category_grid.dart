@@ -19,7 +19,12 @@ class CategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEmoji = iconCode.isNotEmpty && iconCode.runes.length > 1;
+    // 先检查是否是已知的 Material Icon 名称，再判断是否为 Emoji
+    final isKnownIcon = categoryIconMap.containsKey(iconCode);
+    final isEmoji = !isKnownIcon &&
+        iconCode.isNotEmpty &&
+        iconCode.runes.length == 1 &&
+        iconCode.runes.first > 0x2700; // Emoji Unicode 范围起点
 
     if (isEmoji) {
       return Container(
@@ -39,7 +44,7 @@ class CategoryIcon extends StatelessWidget {
     }
 
     // Material Icons映射
-    final iconData = _iconMap[iconCode] ?? Icons.circle;
+    final iconData = categoryIconMap[iconCode] ?? Icons.circle;
     return Container(
       width: size,
       height: size,
@@ -62,15 +67,22 @@ class CategoryGrid extends StatelessWidget {
   final int? selectedCategoryId;
   final ValueChanged<Category> onCategorySelected;
 
+  /// 末尾"设置"入口的点击回调；为 null 时不显示入口
+  final VoidCallback? onManageCategories;
+
   const CategoryGrid({
     super.key,
     required this.categories,
     this.selectedCategoryId,
     required this.onCategorySelected,
+    this.onManageCategories,
   });
 
   @override
   Widget build(BuildContext context) {
+    final hasManageEntry = onManageCategories != null;
+    final itemCount = categories.length + (hasManageEntry ? 1 : 0);
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -81,8 +93,38 @@ class CategoryGrid extends StatelessWidget {
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
       ),
-      itemCount: categories.length,
+      itemCount: itemCount,
       itemBuilder: (context, index) {
+        // 末尾：分类管理入口
+        if (hasManageEntry && index == categories.length) {
+          return GestureDetector(
+            onTap: onManageCategories,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.textHint, width: 1),
+                  ),
+                  child: const Icon(
+                    Icons.more_horiz,
+                    size: 20,
+                    color: AppColors.textHint,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '设置',
+                  style: TextStyle(fontSize: 12, color: AppColors.textHint),
+                ),
+              ],
+            ),
+          );
+        }
+
         final category = categories[index];
         final isSelected = category.id == selectedCategoryId;
 
@@ -127,8 +169,12 @@ class CategoryGrid extends StatelessWidget {
   }
 }
 
-// Material Icons 映射表
-const Map<String, IconData> _iconMap = {
+/// 可选的 Material Icons 映射表
+///
+/// 同时被 [CategoryIcon] 和分类管理页面使用：
+/// - [CategoryIcon] 通过 iconCode 查找对应 [IconData] 进行渲染
+/// - 分类管理页面以此作为可选图标列表
+const Map<String, IconData> categoryIconMap = {
   // 支出分类
   'restaurant': Icons.restaurant,
   'directions_car': Icons.directions_car,
@@ -140,12 +186,22 @@ const Map<String, IconData> _iconMap = {
   'phone_android': Icons.phone_android,
   'checkroom': Icons.checkroom,
   'widgets': Icons.widgets,
+  'pets': Icons.pets,
+  'fitness_center': Icons.fitness_center,
+  'local_cafe': Icons.local_cafe,
+  'movie': Icons.movie,
+  'flight_takeoff': Icons.flight_takeoff,
+  'cake': Icons.cake,
+  'emoji_food_beverage': Icons.emoji_food_beverage,
+  'local_florist': Icons.local_florist,
+  'baby_changing_station': Icons.baby_changing_station,
   // 收入分类
   'account_balance': Icons.account_balance,
   'card_giftcard': Icons.card_giftcard,
   'trending_up': Icons.trending_up,
   'work': Icons.work,
-  'more_horiz': Icons.more_horiz,
+  'savings': Icons.savings,
   // 通用
+  'more_horiz': Icons.more_horiz,
   'add_circle': Icons.add_circle,
 };

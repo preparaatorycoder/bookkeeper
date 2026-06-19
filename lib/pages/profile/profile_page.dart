@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:bookkeeper/providers/settings_provider.dart';
 
@@ -20,17 +21,19 @@ class ProfilePage extends ConsumerWidget {
             leading: const Icon(Icons.category_outlined),
             title: const Text('分类管理'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              // TODO: 导航到分类管理
-            },
+            onTap: () => context.go('/category'),
           ),
           ListTile(
             leading: const Icon(Icons.file_download_outlined),
             title: const Text('数据导出'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              // TODO: 导航到数据导出
-            },
+            onTap: () => context.go('/export'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: const Text('数据导入'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go('/import'),
           ),
           ListTile(
             leading: const Icon(Icons.savings_outlined),
@@ -59,6 +62,12 @@ class ProfilePage extends ConsumerWidget {
             onTap: () => _showThemePicker(context, ref),
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.bug_report_outlined),
+            title: const Text('运行日志'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go('/log'),
+          ),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('关于'),

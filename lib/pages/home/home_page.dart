@@ -179,11 +179,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               const SnackBar(content: Text('预算功能即将上线')),
             );
           }),
-          _buildActionButton(Icons.ios_share_outlined, '导出', () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('导出功能即将上线')),
-            );
-          }),
+          _buildActionButton(Icons.ios_share_outlined, '导出', () => context.go('/export')),
         ],
       ),
     );

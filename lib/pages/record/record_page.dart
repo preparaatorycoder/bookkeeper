@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:bookkeeper/core/theme/app_colors.dart';
 import 'package:bookkeeper/models/category.dart';
@@ -73,7 +74,16 @@ class _RecordPageState extends ConsumerState<RecordPage>
     _saveAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
-    );
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          // 动画完成后自动重置，避免下次进入时残留
+          Future.delayed(const Duration(milliseconds: 100), () {
+            if (mounted) {
+              _saveAnimController.reset();
+            }
+          });
+        }
+      });
 
     // 延迟设置默认分类
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -183,7 +193,8 @@ class _RecordPageState extends ConsumerState<RecordPage>
       _saveAnimController.forward();
       await Future.delayed(const Duration(milliseconds: 600));
       if (mounted) {
-        Navigator.of(context).pop();
+        // 使用 GoRouter 的 pop 确保正确返回
+        context.pop();
       }
     }
   }
@@ -257,7 +268,9 @@ class _RecordPageState extends ConsumerState<RecordPage>
         title: const Text('记一笔'),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            if (context.canPop()) context.pop();
+          },
         ),
         actions: [
           TextButton(
@@ -276,8 +289,8 @@ class _RecordPageState extends ConsumerState<RecordPage>
               // 金额显示区
               _buildAmountDisplay(),
 
-              // 快捷金额按钮
-              if (_amountStr == '0') _buildQuickAmounts(),
+              // 快捷金额按钮（用 AnimatedSize 平滑过渡，避免布局跳变）
+              _buildQuickAmountsWrapper(),
 
               // 分类Grid
               Expanded(
@@ -295,6 +308,7 @@ class _RecordPageState extends ConsumerState<RecordPage>
                     categories: categories,
                     selectedCategoryId: _selectedCategory?.id,
                     onCategorySelected: _onCategorySelected,
+                    onManageCategories: () => context.go('/category'),
                   ),
                 ),
               ),
@@ -302,14 +316,13 @@ class _RecordPageState extends ConsumerState<RecordPage>
               // 日期+备注行
               _buildNoteAndDateRow(),
 
-              // 确认按钮
-              _buildConfirmButton(),
-
-              // 数字键盘
+              // 数字键盘（包含完成按钮）
               NumericKeyboard(
                 key: _keyboardKey,
                 onChanged: _onAmountChanged,
                 isIncome: isIncome,
+                onDone: _saveTransaction,
+                onDateTap: () => _selectDate(context),
               ),
             ],
           ),
@@ -390,7 +403,7 @@ class _RecordPageState extends ConsumerState<RecordPage>
     );
   }
 
-  /// 金额显示区（含抖动动画）
+  /// 金额显示区（含抖动动画）- 固定高度避免跳动
   Widget _buildAmountDisplay() {
     final isIncome = _type == CategoryType.income;
     final amountColor = isIncome ? AppColors.income : AppColors.expense;
@@ -409,31 +422,37 @@ class _RecordPageState extends ConsumerState<RecordPage>
       }
     }
 
-    final amountWidget = Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text(
-            '¥',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-              color: amountColor,
+    final amountWidget = SizedBox(
+      height: 80, // 增加高度确保数字完整显示
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              '¥',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                color: amountColor,
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            displayAmount,
-            style: TextStyle(
-              fontSize: 40,
-              fontWeight: FontWeight.bold,
-              color: amountColor,
-              letterSpacing: -1,
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                displayAmount,
+                style: TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: amountColor,
+                  letterSpacing: -1,
+                ),
+                overflow: TextOverflow.visible,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
@@ -489,6 +508,18 @@ class _RecordPageState extends ConsumerState<RecordPage>
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// 快捷金额按钮包装器（固定高度 + 渐隐渐现，避免布局跳动）
+  Widget _buildQuickAmountsWrapper() {
+    return SizedBox(
+      height: 44, // 固定高度：按钮高度(36) + 上下间距
+      child: AnimatedOpacity(
+        opacity: _amountStr == '0' ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 200),
+        child: _amountStr == '0' ? _buildQuickAmounts() : const SizedBox(height: 36),
       ),
     );
   }
@@ -594,7 +625,8 @@ class _RecordPageState extends ConsumerState<RecordPage>
       animation: _saveAnimController,
       builder: (context, child) {
         final value = _saveAnimController.value;
-        if (value == 0 && !_saveAnimController.isAnimating) {
+        // 动画未启动或已重置时隐藏
+        if (value == 0) {
           return const SizedBox.shrink();
         }
         return IgnorePointer(

@@ -56,3 +56,16 @@ app.*.map.json
 
 # Claude local config
 /.claude/settings.local.json
+
+# Android local properties (machine-specific paths)
+/android/local.properties
+# Pictures (reference only)
+/pictures/
+# Reference screenshots
+/PixPin_*.jpg
+
+# Release APK builds
+*.apk
+
+# Work tracking artifacts
+/.workbuddy/

@@ -66,4 +66,18 @@ class CategoriesNotifier extends AsyncNotifier<List<Category>> {
     await dao.deactivate(id);
     ref.invalidateSelf();
   }
+
+  /// 批量更新分类排序（拖拽排序后调用）
+  ///
+  /// 将传入的 [reordered] 列表按索引顺序写入 sort_order 字段，
+  /// 重新查询时自动按新顺序排列。
+  Future<void> reorderCategories(List<Category> reordered) async {
+    final dao = ref.read(categoryDaoProvider);
+    final now = DateTime.now();
+    for (int i = 0; i < reordered.length; i++) {
+      final cat = reordered[i].copyWith(sortOrder: i, updatedAt: now);
+      await dao.update(cat);
+    }
+    ref.invalidateSelf();
+  }
 }

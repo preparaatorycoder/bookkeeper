@@ -61,6 +61,165 @@ class TransactionDao {
     return maps.map((m) => Transaction.fromMapWithCategory(m)).toList();
   }
 
+  /// 获取所有未删除的交易记录（带分类信息），按时间倒序
+  /// 用于数据导出
+  Future<List<Transaction>> getAll() async {
+    final db = await _dbHelper.database;
+    final maps = await db.rawQuery('''
+      SELECT t.*,
+        c.name as category_name,
+        c.icon_code as category_icon_code,
+        c.color as category_color,
+        c.type as category_type,
+        c.sort_order as category_sort_order,
+        c.is_default as category_is_default,
+        c.is_active as category_is_active,
+        c.created_at as category_created_at,
+        c.updated_at as category_updated_at
+      FROM transactions t
+      JOIN categories c ON t.category_id = c.id
+      WHERE t.is_deleted = 0
+      ORDER BY t.transaction_date DESC, t.created_at DESC
+    ''');
+
+    return maps.map((m) => Transaction.fromMapWithCategory(m)).toList();
+  }
+
+  /// 按id查询交易（带分类信息）
+  Future<Transaction?> getById(int id) async {
+    final db = await _dbHelper.database;
+    final maps = await db.rawQuery('''
+      SELECT t.*,
+        c.name as category_name,
+        c.icon_code as category_icon_code,
+        c.color as category_color,
+        c.type as category_type,
+        c.sort_order as category_sort_order,
+        c.is_default as category_is_default,
+        c.is_active as category_is_active,
+        c.created_at as category_created_at,
+        c.updated_at as category_updated_at
+      FROM transactions t
+      JOIN categories c ON t.category_id = c.id
+      WHERE t.id = ? AND t.is_deleted = 0
+    ''', [id]);
+
+    if (maps.isEmpty) return null;
+    return Transaction.fromMapWithCategory(maps.first);
+  }
+
+  /// 全文搜索交易
+  ///
+  /// 搜索范围：备注文本、分类名称（LIKE 模糊匹配）以及金额（精确匹配分值）。
+  /// 可通过 [type] 过滤收支类型，通过 [startDate]/[endDate] 限定时间范围。
+  Future<List<Transaction>> search({
+    required String keyword,
+    TransactionType? type,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final db = await _dbHelper.database;
+
+    final where = <String>['t.is_deleted = 0'];
+    final args = <dynamic>[];
+
+    final trimmed = keyword.trim();
+    if (trimmed.isNotEmpty) {
+      where.add(
+        '(t.note LIKE ? OR c.name LIKE ? OR t.amount = ?)',
+      );
+      final pattern = '%$trimmed%';
+      // 金额精确匹配：将关键字解析为分值
+      final amountFen = _parseKeywordToFen(trimmed);
+      args.addAll([pattern, pattern, amountFen]);
+    }
+
+    if (type != null) {
+      where.add('t.type = ?');
+      args.add(type.value);
+    }
+
+    if (startDate != null) {
+      where.add('t.transaction_date >= ?');
+      args.add(startDate.millisecondsSinceEpoch);
+    }
+
+    if (endDate != null) {
+      where.add('t.transaction_date < ?');
+      args.add(endDate.millisecondsSinceEpoch);
+    }
+
+    final maps = await db.rawQuery('''
+      SELECT t.*,
+        c.name as category_name,
+        c.icon_code as category_icon_code,
+        c.color as category_color,
+        c.type as category_type,
+        c.sort_order as category_sort_order,
+        c.is_default as category_is_default,
+        c.is_active as category_is_active,
+        c.created_at as category_created_at,
+        c.updated_at as category_updated_at
+      FROM transactions t
+      JOIN categories c ON t.category_id = c.id
+      WHERE ${where.join(' AND ')}
+      ORDER BY t.transaction_date DESC, t.created_at DESC
+    ''', args);
+
+    return maps.map((m) => Transaction.fromMapWithCategory(m)).toList();
+  }
+
+  /// 按分类与时间范围查询交易
+  ///
+  /// [categoryId] 分类 id；[start]/[end] 为时间范围（含起始、不含结束）。
+  Future<List<Transaction>> getByCategoryAndRange(
+    int categoryId, {
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    final db = await _dbHelper.database;
+
+    final where = <String>['t.category_id = ?', 't.is_deleted = 0'];
+    final args = <dynamic>[categoryId];
+
+    if (start != null) {
+      where.add('t.transaction_date >= ?');
+      args.add(start.millisecondsSinceEpoch);
+    }
+    if (end != null) {
+      where.add('t.transaction_date < ?');
+      args.add(end.millisecondsSinceEpoch);
+    }
+
+    final maps = await db.rawQuery('''
+      SELECT t.*,
+        c.name as category_name,
+        c.icon_code as category_icon_code,
+        c.color as category_color,
+        c.type as category_type,
+        c.sort_order as category_sort_order,
+        c.is_default as category_is_default,
+        c.is_active as category_is_active,
+        c.created_at as category_created_at,
+        c.updated_at as category_updated_at
+      FROM transactions t
+      JOIN categories c ON t.category_id = c.id
+      WHERE ${where.join(' AND ')}
+      ORDER BY t.transaction_date DESC, t.created_at DESC
+    ''', args);
+
+    return maps.map((m) => Transaction.fromMapWithCategory(m)).toList();
+  }
+
+  /// 将搜索关键字解析为分值，支持 "42"、"42.00"、"42.5" 等格式
+  static int _parseKeywordToFen(String keyword) {
+    final cleaned = keyword.replaceAll(RegExp(r'[^\d.\-]'), '');
+    if (cleaned.isEmpty) return -1; // 不会匹配任何记录
+    final yuan = double.tryParse(cleaned);
+    if (yuan == null) return -1;
+    return (yuan * 100).round();
+  }
+
   /// 插入交易记录
   Future<int> insert(Transaction transaction) async {
     final db = await _dbHelper.database;

@@ -3,13 +3,19 @@ import 'package:bookkeeper/core/theme/app_colors.dart';
 import 'package:bookkeeper/core/theme/app_text_styles.dart';
 
 /// 自定义数字键盘控件
-/// 支持3秒极速记账体验
+/// 4列 x 4行 布局，参照主流记账App设计
 class NumericKeyboard extends StatefulWidget {
-  /// 金额变化回调，参数为当前金额字符串（如 "125.50"）
+  /// 金额变化回调
   final ValueChanged<String> onChanged;
 
-  /// 键盘模式：支出/收入，影响背景色
+  /// 键盘模式：支出/收入，影响背景色和完成按钮色
   final bool isIncome;
+
+  /// 完成按钮回调（替代原来的确认记账）
+  final VoidCallback? onDone;
+
+  /// 日期按钮回调
+  final VoidCallback? onDateTap;
 
   /// 最大整数位数
   final int maxIntDigits;
@@ -21,6 +27,8 @@ class NumericKeyboard extends StatefulWidget {
     super.key,
     required this.onChanged,
     this.isIncome = false,
+    this.onDone,
+    this.onDateTap,
     this.maxIntDigits = 6,
     this.maxDecimalDigits = 2,
   });
@@ -36,57 +44,118 @@ class NumericKeyboardState extends State<NumericKeyboard> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor =
-        widget.isIncome ? AppColors.keyboardBgIncome : AppColors.keyboardBgExpense;
+    final bgColor = widget.isIncome
+        ? AppColors.keyboardBgIncome
+        : AppColors.keyboardBgExpense;
+    final doneColor =
+        widget.isIncome ? AppColors.income : AppColors.expense;
 
     return Container(
       color: bgColor,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 数字键 7-8-9
-          _buildRow(['7', '8', '9']),
-          // 数字键 4-5-6
-          _buildRow(['4', '5', '6']),
-          // 数字键 1-2-3
-          _buildRow(['1', '2', '3']),
-          // 小数点 - 0 - 删除
-          _buildRow(['.', '0', '⌫']),
+          // 第1行: 7 8 9 日期
+          _buildRow([
+            _KeyData('7', _KeyType.digit),
+            _KeyData('8', _KeyType.digit),
+            _KeyData('9', _KeyType.digit),
+            _KeyData('今天', _KeyType.date),
+          ]),
+          const SizedBox(height: 6),
+          // 第2行: 4 5 6 +
+          _buildRow([
+            _KeyData('4', _KeyType.digit),
+            _KeyData('5', _KeyType.digit),
+            _KeyData('6', _KeyType.digit),
+            _KeyData('+', _KeyType.op),
+          ]),
+          const SizedBox(height: 6),
+          // 第3行: 1 2 3 -
+          _buildRow([
+            _KeyData('1', _KeyType.digit),
+            _KeyData('2', _KeyType.digit),
+            _KeyData('3', _KeyType.digit),
+            _KeyData('-', _KeyType.op),
+          ]),
+          const SizedBox(height: 6),
+          // 第4行: . 0 ⌫ 完成
+          _buildRow([
+            _KeyData('.', _KeyType.dot),
+            _KeyData('0', _KeyType.digit),
+            _KeyData('⌫', _KeyType.delete),
+            _KeyData('完成', _KeyType.done, accentColor: doneColor),
+          ], isLastRow: true),
         ],
       ),
     );
   }
 
-  Widget _buildRow(List<String> keys) {
+  Widget _buildRow(List<_KeyData> keys, {bool isLastRow = false}) {
     return Row(
-      children: keys.map((key) => _buildKey(key)).toList(),
+      children: keys.map((key) => _buildKey(key, isLastRow: isLastRow)).toList(),
     );
   }
 
-  Widget _buildKey(String key) {
-    final isDelete = key == '⌫';
-    final isDot = key == '.';
+  Widget _buildKey(_KeyData key, {bool isLastRow = false}) {
+    final isDelete = key.type == _KeyType.delete;
+    final isDone = key.type == _KeyType.done;
+    final isDate = key.type == _KeyType.date;
+    final isOp = key.type == _KeyType.op;
+    final isDot = key.type == _KeyType.dot;
+
+    // 完成按钮更高更醒目
+    final keyHeight = isDone ? 64.0 : 52.0;
 
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(3),
         child: Material(
-          color: AppColors.keyboardKeyBg,
-          borderRadius: BorderRadius.circular(12),
+          color: isDone
+              ? (key.accentColor ?? AppColors.expense)
+              : AppColors.keyboardKeyBg,
+          borderRadius: BorderRadius.circular(isDone ? 12 : 10),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(isDone ? 12 : 10),
             onTap: () => _onKeyPress(key),
             splashColor: AppColors.keyboardKeyPress,
             child: Container(
-              height: 56,
+              height: keyHeight,
               alignment: Alignment.center,
               child: isDelete
-                  ? const Icon(Icons.backspace_outlined, size: 24)
-                  : Text(
-                      key,
-                      style: AppTextStyles.keyboardDigit,
-                    ),
+                  ? Icon(Icons.backspace_outlined,
+                      size: 22,
+                      color: AppColors.textSecondary)
+                  : isDate
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.calendar_today,
+                                size: 16, color: AppColors.textSecondary),
+                            SizedBox(width: 3),
+                            Text('今天',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
+                          ],
+                        )
+                  : isOp
+                      ? Text(key.label,
+                          style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.textSecondary))
+                      : Text(
+                          key.label,
+                          style: TextStyle(
+                            fontSize: isDone ? 16 : 22,
+                            fontWeight:
+                                isDone ? FontWeight.w600 : FontWeight.w400,
+                            color: isDone ? Colors.white : Colors.black87,
+                          ),
+                        ),
             ),
           ),
         ),
@@ -94,32 +163,41 @@ class NumericKeyboardState extends State<NumericKeyboard> {
     );
   }
 
-  void _onKeyPress(String key) {
-    if (key == '⌫') {
-      _onBackspace();
-    } else if (key == '.') {
-      _onDecimalPoint();
-    } else {
-      _onDigit(key);
+  void _onKeyPress(_KeyData key) {
+    switch (key.type) {
+      case _KeyType.digit:
+        _onDigit(key.label);
+        break;
+      case _KeyType.dot:
+        _onDecimalPoint();
+        break;
+      case _KeyType.delete:
+        _onBackspace();
+        break;
+      case _KeyType.done:
+        widget.onDone?.call();
+        break;
+      case _KeyType.date:
+        widget.onDateTap?.call();
+        break;
+      case _KeyType.op:
+        // +/- 暂不处理（预留功能）
+        break;
     }
   }
 
   void _onDigit(String digit) {
     if (_amountStr == '0' && !_hasDecimalPoint) {
-      // 替换前导0
       _amountStr = digit;
     } else {
-      // 检查位数限制
       final parts = _amountStr.split('.');
       if (_hasDecimalPoint) {
-        // 小数部分
         if (parts.length > 1 && parts[1].length >= widget.maxDecimalDigits) {
-          return; // 小数位数已满
+          return;
         }
       } else {
-        // 整数部分
         if (parts[0].length >= widget.maxIntDigits) {
-          return; // 整数位数已满
+          return;
         }
       }
       _amountStr += digit;
@@ -128,7 +206,7 @@ class NumericKeyboardState extends State<NumericKeyboard> {
   }
 
   void _onDecimalPoint() {
-    if (_hasDecimalPoint) return; // 已有小数点
+    if (_hasDecimalPoint) return;
     _hasDecimalPoint = true;
     if (_amountStr == '0') {
       _amountStr = '0.';
@@ -167,9 +245,6 @@ class NumericKeyboardState extends State<NumericKeyboard> {
     return (yuan * 100).round();
   }
 
-  /// 获取当前金额显示字符串
-  String get currentDisplay => _amountStr;
-
   /// 外部设置金额（用于快捷金额按钮）
   void setAmount(String amount) {
     setState(() {
@@ -178,4 +253,14 @@ class NumericKeyboardState extends State<NumericKeyboard> {
     });
     widget.onChanged(_amountStr);
   }
+}
+
+enum _KeyType { digit, dot, delete, done, date, op }
+
+class _KeyData {
+  final String label;
+  final _KeyType type;
+  final Color? accentColor;
+
+  const _KeyData(this.label, this.type, {this.accentColor});
 }
