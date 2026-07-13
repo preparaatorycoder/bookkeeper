@@ -29,6 +29,9 @@ dependencies:
   # 系统功能
   intl: ^0.20.2
 
+  # HTTP 请求
+  http: ^1.2.0
+
   # 本地持久化
   shared_preferences: ^2.3.0
 

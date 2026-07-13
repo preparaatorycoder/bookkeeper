@@ -14,6 +14,7 @@ import 'package:bookkeeper/widgets/animation/fade_in.dart';
 import 'package:bookkeeper/widgets/animation/scale_in.dart';
 import 'package:bookkeeper/widgets/animation/slide_in.dart';
 import 'package:bookkeeper/widgets/animation/staggered_list.dart';
+import 'package:bookkeeper/widgets/gold/gold_section.dart';
 
 /// 首页 - 今日摘要 + 快捷操作 + 月度汇总 + 饼图 + 交易列表
 class HomePage extends ConsumerStatefulWidget {
@@ -87,6 +88,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 delay: 200,
                 child: _buildSummaryPageView(state),
               ),
+              const SizedBox(height: 16),
+              // 黄金板块
+              const GoldSection(),
               const SizedBox(height: 16),
               // 分类统计饼图 - 渐入动画
               FadeIn(

@@ -5,7 +5,7 @@ class DatabaseHelper {
   DatabaseHelper._();
   static final DatabaseHelper instance = DatabaseHelper._();
 
-  static const int _version = 1;
+  static const int _version = 2;
   static const String _dbName = 'bookkeeper.db';
 
   Database? _database;
@@ -34,6 +34,7 @@ class DatabaseHelper {
     await db.execute(_createBudgetsTable);
     await db.execute(_createInvestmentsTable);
     await db.execute(_createInvestmentTransactionsTable);
+    await db.execute(_createGoldAssetsTable);
 
     // 创建索引
     await db.execute(_createTransactionsDateIndex);
@@ -47,11 +48,11 @@ class DatabaseHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // 逐版本迁移
     for (int v = oldVersion + 1; v <= newVersion; v++) {
       switch (v) {
-        // 未来版本迁移在此添加
-        // case 2: await _migrateToV2(db); break;
+        case 2:
+          await _migrateToV2(db);
+          break;
         default:
           break;
       }
@@ -140,6 +141,19 @@ class DatabaseHelper {
     );
   ''';
 
+  static const String _createGoldAssetsTable = '''
+    CREATE TABLE gold_assets (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      weight      INTEGER NOT NULL,
+      buy_price   INTEGER NOT NULL,
+      buy_date    INTEGER NOT NULL,
+      note        TEXT DEFAULT '',
+      created_at  INTEGER NOT NULL,
+      updated_at  INTEGER NOT NULL
+    );
+  ''';
+
   // 索引
   static const String _createTransactionsDateIndex =
       'CREATE INDEX idx_transactions_date ON transactions(transaction_date);';
@@ -151,6 +165,12 @@ class DatabaseHelper {
       'CREATE INDEX idx_inv_trans_investment ON investment_transactions(investment_id);';
   static const String _createInvTransDateIndex =
       'CREATE INDEX idx_inv_trans_date ON investment_transactions(transaction_date);';
+
+  // ==================== 迁移 ====================
+
+  Future<void> _migrateToV2(Database db) async {
+    await db.execute(_createGoldAssetsTable);
+  }
 
   // ==================== 默认分类 ====================
 
