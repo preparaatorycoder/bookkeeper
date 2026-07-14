@@ -15,13 +15,31 @@ class GoldSection extends ConsumerStatefulWidget {
 }
 
 class _GoldSectionState extends ConsumerState<GoldSection> {
+  late double _w; // 屏幕宽度
+  late double _scale; // 宽度缩放系数（基准 360dp）
+  late double _hPad; // 水平内边距
+  late double _chartH; // 走势图高度
+  late bool _isWide; // 宽屏（>= 390dp）
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _w = MediaQuery.of(context).size.width;
+    _scale = (_w / 360).clamp(0.85, 1.15);
+    _hPad = (_w * 0.044).clamp(14.0, 20.0);
+    _chartH = (MediaQuery.of(context).size.height * 0.22).clamp(150.0, 200.0);
+    _isWide = _w >= 390;
+  }
+
+  double _fs(double base) => base * _scale;
+
   @override
   Widget build(BuildContext context) {
     final priceState = ref.watch(goldPriceProvider);
     final assetsAsync = ref.watch(goldAssetsProvider);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      margin: EdgeInsets.fromLTRB(_hPad, 8, _hPad, 0),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFFFF8E1), Color(0xFFFFFDE7)],
@@ -40,9 +58,9 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
             _buildPriceCard(priceState),
           ],
           assetsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(
+            loading: () => Padding(
+              padding: EdgeInsets.all(_hPad),
+              child: const Center(
                 child: SizedBox(
                   width: 20,
                   height: 20,
@@ -73,7 +91,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
 
   Widget _buildHeader(GoldPriceState priceState) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: EdgeInsets.fromLTRB(_hPad, 12, _hPad, 8),
       child: Row(
         children: [
           Container(
@@ -89,12 +107,12 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
                 color: Colors.white, size: 22),
           ),
           const SizedBox(width: 10),
-          const Text(
+          Text(
             '黄金',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: _fs(16),
               fontWeight: FontWeight.w600,
-              color: Color(0xFFB8860B),
+              color: const Color(0xFFB8860B),
             ),
           ),
           const Spacer(),
@@ -135,13 +153,13 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
             : Icons.remove;
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(_hPad),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const Text(
+          Text(
             '实时金价',
-            style: TextStyle(fontSize: 13, color: Color(0xFF8D6E1F)),
+            style: TextStyle(fontSize: _fs(13), color: const Color(0xFF8D6E1F)),
           ),
           const Spacer(),
           Column(
@@ -149,10 +167,10 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
             children: [
               Text(
                 '¥${priceYuan.toStringAsFixed(2)}/克',
-                style: const TextStyle(
-                  fontSize: 24,
+                style: TextStyle(
+                  fontSize: _isWide ? 24 : 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFB8860B),
+                  color: const Color(0xFFB8860B),
                 ),
               ),
               const SizedBox(height: 2),
@@ -163,7 +181,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
                     '${priceState.changePercent >= 0 ? '+' : ''}'
                     '${priceState.changePercent.toStringAsFixed(2)}% '
                     '(${changeYuan >= 0 ? '+' : ''}¥${changeYuan.toStringAsFixed(2)})',
-                    style: TextStyle(fontSize: 12, color: changeColor),
+                    style: TextStyle(fontSize: _fs(12), color: changeColor),
                   ),
                 ],
               ),
@@ -190,15 +208,15 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
         totalProfit >= 0 ? AppColors.income : AppColors.expense;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: EdgeInsets.fromLTRB(_hPad, 12, _hPad, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '持仓总览',
             style: TextStyle(
-              fontSize: 13,
-              color: Color(0xFF8D6E1F),
+              fontSize: _fs(13),
+              color: const Color(0xFF8D6E1F),
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -225,7 +243,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
               Text(
                 '${totalProfit >= 0 ? '+' : ''}¥${_formatFen(totalProfit.abs())}',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: _fs(14),
                   fontWeight: FontWeight.w600,
                   color: profitColor,
                 ),
@@ -241,7 +259,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
                 child: Text(
                   '${profitRate >= 0 ? '+' : ''}${profitRate.toStringAsFixed(2)}%',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: _fs(12),
                     fontWeight: FontWeight.w600,
                     color: profitColor,
                   ),
@@ -259,11 +277,11 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
     final history = notifier.filteredHistory();
 
     if (history.length < 2) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
+      return Padding(
+        padding: EdgeInsets.all(_hPad),
         child: Center(
           child: Text('暂无走势数据',
-              style: TextStyle(fontSize: 13, color: Colors.grey)),
+              style: TextStyle(fontSize: _fs(13), color: Colors.grey)),
         ),
       );
     }
@@ -276,6 +294,8 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
         onPeriodChanged: (period) {
           ref.read(goldPriceProvider.notifier).setPeriod(period);
         },
+        chartHeight: _chartH,
+        scale: _scale,
       ),
     );
   }
@@ -286,14 +306,14 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: EdgeInsets.fromLTRB(_hPad, 8, _hPad, 4),
           child: Row(
             children: [
-              const Text(
+              Text(
                 '我的黄金资产',
                 style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF8D6E1F),
+                  fontSize: _fs(13),
+                  color: const Color(0xFF8D6E1F),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -301,7 +321,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
               TextButton.icon(
                 onPressed: () => _showAddSheet(null),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('添加', style: TextStyle(fontSize: 12)),
+                label: Text('添加', style: TextStyle(fontSize: _fs(12))),
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFFB8860B),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -313,13 +333,13 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
         ),
         if (assetsState.assets.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(_hPad),
             child: Center(
               child: GestureDetector(
                 onTap: () => _showAddSheet(null),
-                child: const Text(
+                child: Text(
                   '还没有黄金资产，点击添加',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                  style: TextStyle(fontSize: _fs(13), color: Colors.grey),
                 ),
               ),
             ),
@@ -337,6 +357,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
     final profit = asset.profit(priceState.currentPrice);
     final profitRate = asset.profitRate(priceState.currentPrice);
     final profitColor = profit >= 0 ? AppColors.income : AppColors.expense;
+    final textScale = _scale;
 
     return Dismissible(
       key: ValueKey('gold_${asset.id}'),
@@ -377,7 +398,7 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
       child: InkWell(
         onTap: () => _showAddSheet(asset),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: _hPad, vertical: 10),
           child: Row(
             children: [
               Container(
@@ -393,23 +414,25 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
                   size: 18,
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: (_w * 0.028).clamp(8.0, 12.0)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       asset.name,
-                      style: const TextStyle(
-                        fontSize: 14,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: _fs(14),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       asset.formattedWeight,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: _fs(12),
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -421,14 +444,14 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
                 children: [
                   Text(
                     '¥${_formatFen(asset.currentValue(priceState.currentPrice))}',
-                    style: const TextStyle(
-                      fontSize: 14,
+                    style: TextStyle(
+                      fontSize: _fs(14),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     '${profit >= 0 ? '+' : ''}${profitRate.toStringAsFixed(1)}%',
-                    style: TextStyle(fontSize: 12, color: profitColor),
+                    style: TextStyle(fontSize: _fs(12), color: profitColor),
                   ),
                 ],
               ),
@@ -467,17 +490,16 @@ class _GoldSectionState extends ConsumerState<GoldSection> {
         children: [
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: _fs(14),
               fontWeight: FontWeight.w600,
-              color: Color(0xFF8D6E1F),
+              color: const Color(0xFF8D6E1F),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style:
-                const TextStyle(fontSize: 11, color: AppColors.textHint),
+            style: TextStyle(fontSize: _fs(11), color: AppColors.textHint),
           ),
         ],
       ),
